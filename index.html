@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>互联网医院排班成本计算器 · 大湾区医疗集团</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --c-bg:#F7F6F2;--c-surface:#FFFFFF;--c-border:#E8E5DC;--c-border2:#D4D0C4;
+  --c-text:#1A1917;--c-muted:#7A776E;--c-accent:#1A4D3E;--c-accent2:#2A7A60;
+  --c-hl:#E8F4EF;--c-info:#E6F1FB;
+  --c-pt-bg:#E6F1FB;--c-pt:#0C447C;--c-pt-bd:#B5D4F4;
+  --c-ptf-bg:#FAEEDA;--c-ptf:#633806;--c-ptf-bd:#FAC775;
+  --c-fc-bg:#F1EFE8;--c-fc:#444441;--c-fc-bd:#D3D1C7;
+  --c-green-bg:#EAF3DE;--c-green:#27500A;
+  --r:8px;--r2:12px;
+}
+body{
+  font-family:'Noto Sans SC',sans-serif;
+  background:var(--c-bg);color:var(--c-text);
+  font-size:14px;line-height:1.6;min-height:100vh;
+}
+
+/* ── Topbar ── */
+.topbar{
+  display:flex;align-items:center;gap:12px;
+  padding:0 2rem;height:56px;
+  background:var(--c-surface);border-bottom:1px solid var(--c-border);
+  position:sticky;top:0;z-index:50;
+}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.logo-sq{
+  width:32px;height:32px;background:var(--c-accent);border-radius:7px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:#fff;font-weight:700;font-family:'DM Mono',monospace;
+}
+.topbar-sub{font-size:12px;color:var(--c-muted);margin-left:4px}
+.topbar-right{margin-left:auto;font-size:12px;color:var(--c-muted)}
+
+/* ── Layout ── */
+.page-wrap{max-width:900px;margin:0 auto;padding:2rem 1.5rem 4rem}
+.page-title{font-size:22px;font-weight:700;margin-bottom:4px}
+.page-sub{font-size:13px;color:var(--c-muted);margin-bottom:2rem}
+
+/* ── Cards ── */
+.card{
+  background:var(--c-surface);border:1px solid var(--c-border);
+  border-radius:var(--r2);padding:1.25rem 1.5rem;margin-bottom:1.25rem;
+}
+.card-title{font-size:14px;font-weight:500;margin-bottom:1rem;color:var(--c-text)}
+.section-label{
+  font-size:11px;font-weight:500;color:var(--c-muted);
+  text-transform:uppercase;letter-spacing:.6px;
+  margin-bottom:10px;margin-top:1.5rem;
+}
+.section-label:first-child{margin-top:0}
+
+/* ── Params ── */
+.param-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 2rem}
+.param-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--c-border)}
+.param-row:last-child{border-bottom:none}
+.param-label{font-size:13px;color:var(--c-muted);flex:1;min-width:160px}
+.param-row input[type=range]{flex:1;min-width:80px;max-width:140px;accent-color:var(--c-accent)}
+.param-val{font-size:13px;font-weight:500;min-width:30px;text-align:right;font-family:'DM Mono',monospace}
+.param-unit{font-size:12px;color:var(--c-muted);min-width:36px}
+
+/* ── Schedule grid ── */
+.day-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:8px}
+.we-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px;max-width:260px}
+.day-col{display:flex;flex-direction:column;gap:5px}
+.day-hdr{
+  font-size:11px;font-weight:500;color:var(--c-muted);text-align:center;
+  padding:5px 0;border-radius:var(--r);background:var(--c-bg);
+}
+.day-hdr.wknd{color:var(--c-ptf)}
+.slot-btn{
+  border:1px solid var(--c-border2);border-radius:var(--r);
+  padding:6px 3px;font-size:10px;text-align:center;cursor:pointer;
+  background:var(--c-surface);color:var(--c-muted);
+  transition:all .15s;line-height:1.4;min-height:44px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  user-select:none;
+}
+.slot-btn:hover{background:var(--c-bg)}
+.slot-btn.on-pt{background:var(--c-pt-bg);border-color:var(--c-pt-bd);color:var(--c-pt)}
+.slot-btn.on-ptf{background:var(--c-ptf-bg);border-color:var(--c-ptf-bd);color:var(--c-ptf)}
+.slot-btn.on-fc{background:var(--c-fc-bg);border-color:var(--c-fc-bd);color:var(--c-fc)}
+.slot-label{font-size:9px;margin-top:2px;opacity:.8}
+
+/* ── Legend ── */
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.li{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--c-muted)}
+.ld{width:10px;height:10px;border-radius:3px}
+
+/* ── Metrics ── */
+.metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem}
+.metric{background:var(--c-bg);border-radius:var(--r);padding:12px 14px}
+.metric .lb{font-size:11px;color:var(--c-muted);margin-bottom:4px}
+.metric .vl{font-size:22px;font-weight:700;color:var(--c-text)}
+.metric .sb{font-size:11px;color:var(--c-muted);margin-top:3px}
+.metric.green .vl{color:var(--c-accent)}
+
+/* ── Detail table ── */
+.dtable{width:100%;border-collapse:collapse;font-size:13px}
+.dtable th{
+  text-align:left;padding:8px 10px;
+  font-size:11px;font-weight:500;color:var(--c-muted);
+  border-bottom:1px solid var(--c-border);
+}
+.dtable td{padding:8px 10px;border-bottom:1px solid var(--c-border);vertical-align:middle}
+.dtable tr:last-child td{border-bottom:none;font-weight:500;background:var(--c-bg)}
+.dtable .num{text-align:right;font-family:'DM Mono',monospace}
+
+/* ── Badge ── */
+.badge{
+  display:inline-block;padding:2px 7px;border-radius:20px;
+  font-size:10px;font-weight:500;margin-left:5px;
+}
+.b-blue{background:var(--c-pt-bg);color:var(--c-pt)}
+.b-amber{background:var(--c-ptf-bg);color:var(--c-ptf)}
+.b-gray{background:var(--c-fc-bg);color:var(--c-fc)}
+.b-green{background:var(--c-green-bg);color:var(--c-green)}
+
+/* ── Tip ── */
+.tip{
+  font-size:12px;color:var(--c-muted);margin-top:10px;
+  padding:10px 14px;background:var(--c-bg);
+  border-radius:var(--r);line-height:1.7;
+}
+.tip strong{color:var(--c-text);font-weight:500}
+
+/* ── Divider ── */
+hr{border:none;border-top:1px solid var(--c-border);margin:1.5rem 0}
+
+/* ── Footer ── */
+.footer{
+  text-align:center;font-size:12px;color:var(--c-muted);
+  padding:2rem 0 1rem;border-top:1px solid var(--c-border);margin-top:2rem;
+}
+
+@media(max-width:640px){
+  .param-grid{grid-template-columns:1fr}
+  .metric-grid{grid-template-columns:repeat(2,1fr)}
+  .page-wrap{padding:1rem 1rem 3rem}
+  .topbar{padding:0 1rem}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-sq">湾</div>
+    大湾区医疗集团
+    <span class="topbar-sub">互联网医院排班成本计算器</span>
+  </div>
+  <div class="topbar-right">v1.0 · 2026</div>
+</div>
+
+<div class="page-wrap">
+  <div class="page-title">排班成本实时计算器</div>
+  <div class="page-sub">根据实际排班情况，动态计算每周及每月兼职费用。点击班次格子切换排班状态，参数调整后费用即时更新。</div>
+
+  <!-- 基础参数 -->
+  <div class="card">
+    <div class="card-title">基础参数设置</div>
+    <div class="param-grid">
+      <div>
+        <div class="param-row">
+          <span class="param-label">兼职时薪</span>
+          <input type="range" min="50" max="150" step="5" value="75" id="rate" oninput="calc()">
+          <span class="param-val" id="rate-v">75</span>
+          <span class="param-unit">元 / h</span>
+        </div>
+        <div class="param-row">
+          <span class="param-label">月节假日夜班天数</span>
+          <input type="range" min="0" max="15" step="1" value="2" id="hol" oninput="calc()">
+          <span class="param-val" id="hol-v">2</span>
+          <span class="param-unit">天</span>
+        </div>
+      </div>
+      <div>
+        <div class="param-row">
+          <span class="param-label">工作日夜间平均问诊量</span>
+          <input type="range" min="0" max="10" step="1" value="1" id="visits" oninput="calc()">
+          <span class="param-val" id="visits-v">1</span>
+          <span class="param-unit">次 / 夜</span>
+        </div>
+        <div class="param-row">
+          <span class="param-label">全职夜班单次问诊补偿</span>
+          <input type="range" min="50" max="300" step="50" value="100" id="comp" oninput="calc()">
+          <span class="param-val" id="comp-v">100</span>
+          <span class="param-unit">元 / 次</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 工作日 -->
+  <div class="card">
+    <div class="card-title">工作日排班（周一至周五）</div>
+    <div class="legend">
+      <div class="li"><div class="ld" style="background:#E6F1FB;border:1px solid #B5D4F4"></div>兼职在线（按时薪计费）</div>
+      <div class="li"><div class="ld" style="background:#F1EFE8;border:1px solid #D3D1C7"></div>全职电话值守（按问诊量补偿）</div>
+      <div class="li"><div class="ld" style="background:#fff;border:1px solid #D4D0C4"></div>未排班</div>
+    </div>
+    <div class="day-grid" id="wd-grid"></div>
+    <div class="tip">
+      <strong>09:00–17:00</strong> 全职医生主值，属正常工作时段，不产生额外费用。<br>
+      <strong>17:00–18:00</strong> 全职门诊与兼职重叠，作为交接缓冲，不单独计费。<br>
+      点击格子可切换「已排 / 未排」状态。
+    </div>
+  </div>
+
+  <!-- 周末 -->
+  <div class="card">
+    <div class="card-title">周末排班（周六、周日）</div>
+    <div class="legend">
+      <div class="li"><div class="ld" style="background:#E6F1FB;border:1px solid #B5D4F4"></div>兼职在线（按时薪计费）</div>
+      <div class="li"><div class="ld" style="background:#FAEEDA;border:1px solid #FAC775"></div>兼职夜班固定采购（¥300 / 日）</div>
+      <div class="li"><div class="ld" style="background:#fff;border:1px solid #D4D0C4"></div>未排班</div>
+    </div>
+    <div class="we-grid" id="we-grid"></div>
+    <div class="tip">
+      周末白班 09:00–21:00 共 12 小时，按时薪计费。<br>
+      周末夜班 21:00–次日09:00 固定采购，不论问诊量均为 ¥300 / 日。
+    </div>
+  </div>
+
+  <!-- 汇总 -->
+  <div class="card">
+    <div class="card-title">实时成本汇总</div>
+    <div class="metric-grid" id="metrics"></div>
+    <table class="dtable" id="detail-table">
+      <tr>
+        <th>费用项目</th>
+        <th class="num">单价</th>
+        <th class="num">月用量</th>
+        <th class="num">月金额</th>
+      </tr>
+    </table>
+    <div class="tip" style="margin-top:12px">
+      月度计算基准：<strong>4.33 周 / 月</strong>。全职基本薪资不计入本表。
+      节假日夜班天数可在上方参数中单独设置。
+    </div>
+  </div>
+</div>
+
+<div class="footer">大湾区医疗集团 · 互联网医院排班管理 · 仅供内部使用</div>
+
+<script>
+const WD_DAYS = ['周一','周二','周三','周四','周五'];
+const WE_DAYS = ['周六','周日'];
+
+const WD_SLOTS = [
+  {id:'wd-eve',   label:'17–21点',  sub:'晚班',      hours:4,  type:'pt',  cssClass:'on-pt'},
+  {id:'wd-night', label:'21–次09', sub:'电话值守',  hours:12, type:'fc',  cssClass:'on-fc'}
+];
+const WE_SLOTS = [
+  {id:'we-day',   label:'09–21点', sub:'白班',       hours:12, type:'pt',  cssClass:'on-pt'},
+  {id:'we-night', label:'21–次09',sub:'夜班¥300',   hours:12, type:'ptf', cssClass:'on-ptf'}
+];
+
+const state = {wd:{}, we:{}};
+WD_DAYS.forEach(d => {
+  state.wd[d] = {
+    'wd-eve':   true,
+    'wd-night': d !== '周五'
+  };
+});
+WE_DAYS.forEach(d => {
+  state.we[d] = {'we-day': true, 'we-night': true};
+});
+
+function buildGrid(containerId, days, slots, stateObj, isWeekend) {
+  const g = document.getElementById(containerId);
+  g.innerHTML = '';
+  days.forEach(d => {
+    const col = document.createElement('div');
+    col.className = 'day-col';
+    const hdr = document.createElement('div');
+    hdr.className = 'day-hdr' + (isWeekend ? ' wknd' : '');
+    hdr.textContent = d;
+    col.appendChild(hdr);
+    slots.forEach(s => {
+      const btn = document.createElement('div');
+      const on = stateObj[d][s.id];
+      btn.className = 'slot-btn' + (on ? ' ' + s.cssClass : '');
+      btn.innerHTML = s.label + '<span class="slot-label">' + s.sub + '</span>';
+      btn.title = (on ? '点击取消' : '点击排班') + '：' + d + ' ' + s.label;
+      btn.onclick = () => {
+        stateObj[d][s.id] = !stateObj[d][s.id];
+        buildGrid(containerId, days, slots, stateObj, isWeekend);
+        calc();
+      };
+      col.appendChild(btn);
+    });
+    g.appendChild(col);
+  });
+}
+
+function fmt(n) { return n.toLocaleString('zh-CN'); }
+
+function calc() {
+  const rate   = +document.getElementById('rate').value;
+  const hol    = +document.getElementById('hol').value;
+  const visits = +document.getElementById('visits').value;
+  const comp   = +document.getElementById('comp').value;
+  document.getElementById('rate-v').textContent   = rate;
+  document.getElementById('hol-v').textContent    = hol;
+  document.getElementById('visits-v').textContent = visits;
+  document.getElementById('comp-v').textContent   = comp;
+
+  const wpm = 4.33;
+
+  // 工作日
+  let wdEveHWeek = 0, wdNightDaysWeek = 0;
+  WD_DAYS.forEach(d => {
+    if (state.wd[d]['wd-eve'])   wdEveHWeek    += 4;
+    if (state.wd[d]['wd-night']) wdNightDaysWeek += 1;
+  });
+  const wdEveHMonth   = Math.round(wdEveHWeek * wpm);
+  const wdEveCost     = Math.round(wdEveHMonth * rate);
+  const wdNightMonth  = Math.round(wdNightDaysWeek * wpm);
+  const ftVisitsMonth = Math.round(wdNightMonth * visits);
+  const ftComp        = ftVisitsMonth * comp;
+
+  // 周末
+  let weDayHWeek = 0, weNightDaysWeek = 0;
+  WE_DAYS.forEach(d => {
+    if (state.we[d]['we-day'])   weDayHWeek    += 12;
+    if (state.we[d]['we-night']) weNightDaysWeek += 1;
+  });
+  const weDayHMonth    = Math.round(weDayHWeek * wpm);
+  const weDayCost      = Math.round(weDayHMonth * rate);
+  const weNightMonth   = Math.round(weNightDaysWeek * wpm);
+  const totalNightDays = weNightMonth + hol;
+  const nightFixed     = totalNightDays * 300;
+
+  const ptTotal    = wdEveCost + weDayCost + nightFixed;
+  const grandTotal = ptTotal + ftComp;
+  const weeklyH    = wdEveHWeek + weDayHWeek;
+  const monthlyH   = wdEveHMonth + weDayHMonth;
+
+  // Metrics
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric">
+      <div class="lb">兼职周计时工时</div>
+      <div class="vl">${weeklyH}h</div>
+      <div class="sb">晚班 + 周末白班</div>
+    </div>
+    <div class="metric">
+      <div class="lb">兼职计时费 / 月</div>
+      <div class="vl">¥${fmt(wdEveCost + weDayCost)}</div>
+      <div class="sb">${monthlyH}h × ¥${rate}</div>
+    </div>
+    <div class="metric">
+      <div class="lb">夜班固定采购 / 月</div>
+      <div class="vl">¥${fmt(nightFixed)}</div>
+      <div class="sb">${totalNightDays} 日 × ¥300</div>
+    </div>
+    <div class="metric green">
+      <div class="lb">月度合计（含全职补偿）</div>
+      <div class="vl">¥${fmt(grandTotal)}</div>
+      <div class="sb">不含全职基本薪资</div>
+    </div>
+  `;
+
+  // Detail table
+  document.getElementById('detail-table').innerHTML = `
+    <tr>
+      <th>费用项目</th>
+      <th class="num">单价</th>
+      <th class="num">月用量</th>
+      <th class="num">月金额</th>
+    </tr>
+    <tr>
+      <td>兼职工作日晚班（17–21点）<span class="badge b-blue">${wdEveHWeek}h / 周</span></td>
+      <td class="num">¥${rate} / h</td>
+      <td class="num">${wdEveHMonth} h</td>
+      <td class="num">¥${fmt(wdEveCost)}</td>
+    </tr>
+    <tr>
+      <td>兼职周末白班（09–21点）<span class="badge b-blue">${weDayHWeek}h / 周</span></td>
+      <td class="num">¥${rate} / h</td>
+      <td class="num">${weDayHMonth} h</td>
+      <td class="num">¥${fmt(weDayCost)}</td>
+    </tr>
+    <tr>
+      <td>兼职夜班固定采购（周末 + 节假日）<span class="badge b-amber">${totalNightDays} 日 / 月</span></td>
+      <td class="num">¥300 / 日</td>
+      <td class="num">${totalNightDays} 日</td>
+      <td class="num">¥${fmt(nightFixed)}</td>
+    </tr>
+    <tr>
+      <td>全职工作日夜班问诊补偿<span class="badge b-gray">约 ${ftVisitsMonth} 次 / 月</span></td>
+      <td class="num">¥${comp} / 次</td>
+      <td class="num">${ftVisitsMonth} 次</td>
+      <td class="num">¥${fmt(ftComp)}</td>
+    </tr>
+    <tr>
+      <td><strong>月度合计</strong></td>
+      <td class="num"></td>
+      <td class="num"></td>
+      <td class="num"><strong>¥${fmt(grandTotal)}</strong></td>
+    </tr>
+  `;
+}
+
+buildGrid('wd-grid', WD_DAYS, WD_SLOTS, state.wd, false);
+buildGrid('we-grid', WE_DAYS, WE_SLOTS, state.we, true);
+calc();
+</script>
+</body>
+</html>
